@@ -68,6 +68,10 @@ def version_env(modules, ctx=None):
             env['UNIXNU_IOS_VERSION'] = profile['ios_version']
         # The userspace the kernel serves: ios (default) or macosx (XNU_TARGET_OS_OSX instead of XNU_TARGET_OS_IOS).
         env['UNIXNU_XNU_TARGET'] = profile.get('target', 'ios')
+        # The kernel configuration level. Defaults to DEVELOPMENT, the bring-up level, so an existing
+        # board keeps its object tree and its kernel byte-for-byte. A board selects RELEASE explicitly.
+        level = ctx.board.get('kernel', {}).get('config_level', 'DEVELOPMENT')
+        env['UNIXNU_XNU_CONFIG_LEVEL'] = level
         # The root images of the OS: volume UUIDs and image digests the kernel and the storage builder check.
         root = ctx.board.get('root', {})
         for key, variable in (('os_volume_uuid', 'XNU_OWNER_ROOT_VOLUME_UUID'),
@@ -273,7 +277,8 @@ def build(ctx, modules):
         generated.mkdir(parents=True, exist_ok=True)
         env['UNIXNU_GENERATED_DIR'] = str(generated)
     env['JOBS'] = str(ctx.jobs)
-    obj_dir = ctx.tree / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837'
+    level = env['UNIXNU_XNU_CONFIG_LEVEL']
+    obj_dir = ctx.tree / f'build/xnu/ios-obj/{level}_ARM64_BCM2837'
     page_stamp = obj_dir / '.page-size-mode'
     page_mode = env.get('XNU_ARM64_16K_PAGES', '0')
     if obj_dir.is_dir():
@@ -281,7 +286,7 @@ def build(ctx, modules):
         if previous_mode != page_mode:
             log(f'kernel: page size mode changed ({previous_mode} -> {page_mode}); cleaning {obj_dir}')
             shutil.rmtree(obj_dir)
-    record = obj_dir / 'osfmk/DEVELOPMENT/startup.o.json'
+    record = obj_dir / f'osfmk/{level}/startup.o.json'
     framework = ctx.tree / '.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A'
     headers_ready = any((framework / directory / 'kern/clock.h').is_file()
                         for directory in ('Headers', 'PrivateHeaders'))
