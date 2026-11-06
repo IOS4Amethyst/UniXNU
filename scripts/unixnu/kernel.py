@@ -36,6 +36,11 @@ def xnu_env(ctx):
                 explicit_override = 'XNU_NATIVE_CS_HASH_CACHE' in parse_config(selected.read_text())
         if not explicit_override:
             env['XNU_NATIVE_CS_HASH_CACHE'] = '0'
+    # The kernel configuration level. Defaults to DEVELOPMENT, the bring-up level, so an existing
+    # board keeps its object tree, its stamps and a byte-identical kernel. A board selects RELEASE
+    # with [kernel] config_level; the kernel scripts and the archive builders both read this.
+    if ctx and ctx.schema_version == 2:
+        env['UNIXNU_XNU_CONFIG_LEVEL'] = ctx.board.get('kernel', {}).get('config_level', 'DEVELOPMENT')
     return env
 
 
@@ -68,10 +73,6 @@ def version_env(modules, ctx=None):
             env['UNIXNU_IOS_VERSION'] = profile['ios_version']
         # The userspace the kernel serves: ios (default) or macosx (XNU_TARGET_OS_OSX instead of XNU_TARGET_OS_IOS).
         env['UNIXNU_XNU_TARGET'] = profile.get('target', 'ios')
-        # The kernel configuration level. Defaults to DEVELOPMENT, the bring-up level, so an existing
-        # board keeps its object tree and its kernel byte-for-byte. A board selects RELEASE explicitly.
-        level = ctx.board.get('kernel', {}).get('config_level', 'DEVELOPMENT')
-        env['UNIXNU_XNU_CONFIG_LEVEL'] = level
         # The root images of the OS: volume UUIDs and image digests the kernel and the storage builder check.
         root = ctx.board.get('root', {})
         for key, variable in (('os_volume_uuid', 'XNU_OWNER_ROOT_VOLUME_UUID'),
