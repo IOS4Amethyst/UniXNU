@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as work:
             header = bytearray(4096)
             header[:8] = b'ANDROID!'
             if version == 0:
-                struct.pack_into('<10I', header, 8, len(kernel), 0x8000, 7, 0, 0, 0,
+                struct.pack_into('<10I', header, 8, len(kernel), 0x8000, 7, 0x1000000, 0, 0,
                                  0x1e00000, 4096, 0, 0)
             else:
                 struct.pack_into('<4I', header, 8, len(kernel), 7, 0, 1580)
