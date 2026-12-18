@@ -110,3 +110,10 @@ VitePress 在内部链接断开时构建失败。
 按硬件输入、接口实现、OS 接入、构建和验证组织步骤。链接已核对版本的真实源码文件，
 写明关键符号、调用顺序、数据所有权和错误处理。板级源码作为参考，设备状态写入设备记录。
 每个步骤说明需要修改什么和如何观察结果，英文与中文使用相同源码引用。
+
+移植页面的适配步骤只链接其他移植页面。`drivers/` 下的组件页面属于参考内容，
+从[技术参考](/zh/reference/)进入。
+
+## GPU 开发进度 {#gpu-records}
+
+GPU 与显示栈的开发进度、启动参数参考、优化路线、测试报告、已知边界及原生 Metal 架构方案维护在 [UniXNU/LLM-Docs](https://github.com/UniXNU/LLM-Docs)。开展 GPU 或显示栈工作前先检索该仓库，避免重复实现或重复踩坑；向 `UniXNU` 仓库提交 GPU 或显示栈相关 PR 时，必须按 [CONTRIBUTING.md](https://github.com/UniXNU/LLM-Docs/blob/main/CONTRIBUTING.md) 同步更新 `UniXNU/LLM-Docs` 并在两个 PR 中互链。

@@ -33,6 +33,12 @@ per batch. NAPI has a 256-packet/2 ms budget; work dispatch has a 64-item/2 ms
 budget. MSI and pending deadlines control worker sleep. Cached counters
 provide PHY rate and RSSI without firmware statistics requests.
 
+Key WCN7850 capabilities:
+
+- **70x fast scan (no-11D) and passive 802.11d**: Scans active channels rapidly without blocking on active 11D waits while adopting regulatory domains passively from observed beacons.
+- **AWDL and AirDrop**: Supports Apple Wireless Direct Link (`awdl0`) channel scheduling and AirDrop transfers alongside [QcaBluetooth](/drivers/qca-bluetooth) BLE Continuity.
+- **MHI M3 power state**: Transitions the PCIe/MHI link cleanly into and out of M3 during platform sleep and wake.
+
 ## sheng on iPadOS 27
 
 WifiProbe supplies board hardware operations; WifiNet exposes en0 and
@@ -61,11 +67,20 @@ Changes of at least 3 dB publish link updates. SNR is floored at zero.
 
 | Setting | Current behavior |
 | --- | --- |
-| `sheng-wifi=5` | Start the mainline Wi-Fi stack |
-| `sheng-wifi-aj=0` | Let Settings/wifid select networks |
+| `wifi=5` | Start the mainline Wi-Fi stack |
+| `wifi-aj=0` | Let Settings/wifid select networks |
 | `log-wifi=1` | Enable Wi-Fi diagnostics |
 | `log-gpu=0 log-display=0` | Skip GPU/display diagnostic collection |
 | Automatic reset | Disabled in the current temporary image |
+
+## macOS 27.3 scan results
+
+Named scans carry their requested frequencies to the supplicant. WifiNet returns
+0x8e8-byte records with a continuous-clock timestamp at 0x8d0. Held network ages
+include sleep; the joined network reports zero age. The module expires entries
+unheard for two minutes, and sheng omits entries older than 60 seconds.
+Authentication and the first 15 seconds of a link retain their channel; settled
+links refresh requested channels at intervals of at least 20 seconds.
 
 ## Verification
 

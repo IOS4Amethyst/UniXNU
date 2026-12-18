@@ -203,7 +203,7 @@ def arm_io_window(hardware):
 
 
 STRINGS = {'compatible', 'device_type', 'reg-names', 'interrupt-names', 'clock-names', 'method'}
-U32 = {'phandle', 'linux,phandle', '#interrupt-cells', '#iommu-cells', '#clock-cells', 'clock-frequency', 'timebase-frequency'}
+U32 = {'phandle', 'linux,phandle', '#interrupt-cells', '#iommu-cells', '#clock-cells', 'clock-frequency', 'timebase-frequency', 'transport-encoding', 'transport-speed'}
 U64 = {'redistributor-stride'}
 FLAGS = {'interrupt-controller', 'dma-coherent'}
 REFERENCES = {'interrupt-parent': None, 'iommus': '#iommu-cells', 'clocks': '#clock-cells'}
@@ -251,7 +251,10 @@ def hardware_properties(entry, handles, base=0):
             if 'interrupt-parent' not in entry.properties:
                 properties.append(('interrupt-parent', struct.pack('<I', handle)))
         elif key == 'reg':
-            pairs = [(physical(entry.parent, address, size) - base, size) for address, size in registers(entry)]
+            pairs = [(physical(entry.parent, address, size), size) for address, size in registers(entry)]
+            if any(address < base for address, _ in pairs):
+                raise Error(f'{entry.name}: MMIO address is below arm-io base')
+            pairs = [(address - base, size) for address, size in pairs]
             properties.append((key, b''.join(struct.pack('<QQ', *pair) for pair in pairs)))
     return properties
 
@@ -287,6 +290,40 @@ def platform_node(name, table):
     return node(name, properties, children)
 
 
+def memory_size(options):
+    """The /chosen property for payload.adt owned_memory_size: the size of the window the kernel manages.
+
+    The range is the one the loader accepts: 256 MiB to 16 GiB in 2 MiB steps.
+    """
+    if not options.get('owned_memory_size'):
+        return []
+    size = int(str(options['owned_memory_size']), 0)
+    if not 0x10000000 <= size <= 0x400000000 or size % 0x200000:
+        raise Error('Owned memory must be 256 MiB to 16 GiB in 2 MiB steps')
+    return [('darwinboot-memory-size', struct.pack('<Q', size))]
+
+
+def memory_floor(options):
+    """The /chosen property for payload.adt owned_memory_floor: the lowest address DarwinBoot may start the window at.
+
+    For a board whose kernel adopts memory below the window: with the window at the top of a DRAM bank the memory under it
+    lies below the kernel's page array, where the kernel can take it page by page. The loader honours a floor only when it
+    selects the window itself, which it does with the excluded-range table, so the option needs that table and a window size.
+    """
+    value = options.get('owned_memory_floor')
+    if value is None:
+        return []
+    try:
+        floor = None if isinstance(value, bool) else int(str(value), 0)
+    except ValueError:
+        floor = None
+    if floor is None or not 0 < floor < 1 << 64 or floor % 0x200000:
+        raise Error(f'Owned memory floor: {value!r} is not a nonzero 64-bit address in 2 MiB steps')
+    if not options.get('owned_memory_size') or not options.get('owned_memory_excluded_ranges'):
+        raise Error('Owned memory floor: needs owned_memory_size and owned_memory_excluded_ranges')
+    return [('darwinboot-memory-floor', struct.pack('<Q', floor))]
+
+
 def generate(dtb, config, *, unique_chip_id=None, data=False, trust=False, addon=False, root_policies=False):
     root = read_fdt(Path(dtb).read_bytes())
     entries = list(root.walk())
@@ -316,11 +353,39 @@ def generate(dtb, config, *, unique_chip_id=None, data=False, trust=False, addon
         chosen += [('unique-chip-id', struct.pack('<Q', seed)), ('chip-id', struct.pack('<I', chip))]
     elif options.get('unique_chip_id') == 'required':
         raise Error('Pass --unique-chip-id HEX for this board')
-    if options.get('owned_memory_size'):
-        size = int(str(options['owned_memory_size']), 0)
-        if not 0x10000000 <= size <= 0x200000000 or size % 0x200000:
-            raise Error('Owned memory must be 256 MiB to 8 GiB in 2 MiB steps')
-        chosen.append(('darwinboot-memory-size', struct.pack('<Q', size)))
+    chosen += memory_size(options)
+    # A table DarwinBoot fills with the ranges of the window the kernel must not use (gaps between DRAM banks, memory the firmware
+    # keeps). With it the window may span more than one run of free memory; only an OS profile whose XNU reads the property sets it.
+    if options.get('owned_memory_excluded_ranges'):
+        value = options['owned_memory_excluded_ranges']
+        slots = 0 if isinstance(value, bool) else int(str(value), 0)
+        if not 1 <= slots <= 4096:
+            raise Error('Owned memory excluded ranges: a table size of 1 to 4096 ranges')
+        chosen.append(('darwinboot-memory-excluded', bytes(16 * slots)))
+    chosen += memory_floor(options)
+    # Two empty records DarwinBoot fills with where its inputs lie in the firmware's memory map (the payload RAM disk and the
+    # entry's initrd buffer); the kernel reports them as kern.boot_payload_memory. With the excluded-range table the loader
+    # also counts the whole pages of a verified input inside the window as usable memory.
+    if options.get('loader_inputs'):
+        chosen.append(('darwinboot-loader-inputs', bytes(64)))
+    # A table DarwinBoot fills with the largest runs of free memory outside the window (a DRAM bank too far from it for the
+    # kernel's page array), for a kernel that adopts it as VM memory or a driver that manages memory of its own.
+    if options.get('owned_memory_outside_ranges'):
+        slots = int(str(options['owned_memory_outside_ranges']), 0)
+        if not 1 <= slots <= 64:
+            raise Error('Owned memory outside ranges: a table size of 1 to 64 ranges')
+        chosen.append(('darwinboot-memory-outside', bytes(16 * slots)))
+        # Parts of those runs the kernel must leave alone although the firmware's map calls them free: memory a board driver
+        # uses at a fixed address. "BASE:SIZE" strings, whole 4 KiB pages.
+        reserved = b''
+        for item in options.get('owned_memory_outside_reserved', []):
+            base, _, size = str(item).partition(':')
+            base, size = int(base, 0), int(size, 0)
+            if base % 0x1000 or size % 0x1000 or not size:
+                raise Error(f'Owned memory outside reserved: {item} is not whole 4 KiB pages')
+            reserved += struct.pack('<QQ', base, size)
+        if reserved:
+            chosen.append(('darwinboot-memory-outside-kept', reserved))
     if options.get('root_match_volume_uuid'):
         volume = str(uuid.UUID(options['root_match_volume_uuid'])).upper()
         chosen.append(('root-matching', ('<dict><key>IOProviderClass</key><string>IOMedia</string>'
@@ -332,12 +397,18 @@ def generate(dtb, config, *, unique_chip_id=None, data=False, trust=False, addon
             if not re.fullmatch(r'[A-Za-z0-9_.\-]{1,63},[0-9a-fA-F]{1,16},(?:[0-9a-fA-F]{2}){1,16},(?:[0-9a-fA-F]{2}){1,16}', value) or len(value) >= 160:
                 raise Error(f'Malformed text fixup: {value}')
         chosen.append(('text-fixups', b''.join(value.encode() + b'\0' for value in payload['text_fixups'])))
-    chosen += typed_properties(platform.get('chosen', {}))
+    # [adt.chosen]: property tables by type, and any other key as a child node of /chosen (macOS: asmb, the local boot policy).
+    chosen_table = platform.get('chosen', {})
+    chosen += typed_properties({kind: value for kind, value in chosen_table.items() if kind in PROPERTY_TYPES})
+    for child, value in chosen_table.items():
+        if child not in PROPERTY_TYPES and not isinstance(value, dict):
+            raise Error(f'ADT node chosen: {child} is neither a property type nor a child node')
+    chosen_children = [platform_node(child, value) for child, value in chosen_table.items() if child not in PROPERTY_TYPES]
     mappings = [('PackedRAMDisk' if options.get('packed_data_ramdisk') else 'RAMDisk', bytes(16))] if data else []
     mappings += [('TrustCache', bytes(16))] if trust else []
     mappings += [('GpuAddon', bytes(16))] if addon else []
     mappings += [('RootPolicies', bytes(16))] if root_policies else []
-    children = [node('chosen', chosen, [node('memory-map', mappings), node('manifest-properties')])]
+    children = [node('chosen', chosen, [node('memory-map', mappings), node('manifest-properties'), *chosen_children])]
     cpus = next((entry for entry in root.children if entry.name == 'cpus'), None)
     if cpus is None:
         raise Error('Hardware DTS requires /cpus')
@@ -372,6 +443,11 @@ def generate(dtb, config, *, unique_chip_id=None, data=False, trust=False, addon
     if len(set(names)) != len(names):
         raise Error('Exported ADT hardware names must be unique')
     base, size = arm_io_window(hardware)
+    if 'arm_io_base' in options:
+        base = int(str(options['arm_io_base']), 0)
+        if not 0 < base < 0x100000000:
+            raise Error('arm_io_base must be non-zero and below 4 GiB')
+        size = 0x100000000 - base
     children.append(node('arm-io', [('device_type', b'arm-io\0'), ('#address-cells', struct.pack('<I', 2)),
                          ('#size-cells', struct.pack('<I', 2)), ('ranges', struct.pack('<QQQ', 0, base, size))],
                          [node(name, hardware_properties(entry, handles, base)) for name, entry in zip(names, hardware)]))

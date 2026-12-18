@@ -1,0 +1,225 @@
+schema_version = 1
+
+[device]
+name = "liuqin"
+soc = "SM8475"
+os_profile = "ipados-18.7.10-22H374"
+summary = "Xiaomi Pad 6 Pro (liuqin) running native 2.8K iPadOS 18.7.10 (22H374 / Darwin 24) on SM8475: UEFI, 8-core SMP, UFS/APFS, Adreno 730 GPU, NT36532 touch, KTZ8866 backlight, 2.8K native keyboard, ADSP battery, USB-CDC + panic flush, and QCA6490 Wi-Fi are device-verified; audio (CS35L41) and Bluetooth remain pending"
+
+[[area]]
+id = "configuration"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["board.toml", "feeds.toml", "unixnu.lock", ".gitmodules", "configs/**", "dts/**", "migration/format2/**", ".github/workflows/**", "README.md", "patches/xnu-ipados18/0001-pong-darwin24.patch", "scripts/check-xnu-patches.py"]
+inputs = ["UniXNU-pong SM8475 stack (CPU, GICv3, UFS, SMMU, Adreno 730, QCA6490)", "mainline liuqin tree yzddmr6/linux-sm8450-liuqin fe81794b", "stock V14.0.9.0.TMYCNXM uefiplat.cfg and vendor_boot Cape DTB"]
+configuration = ["board.toml selects dts/liuqin.dts, liuqin_ipados18_defconfig, uefi-liuqin liuqinPkg, configs/liuqin-board.json, pong_kb_ipad810=1, pong_usb=1, pong_wifi=1, pong_adsp=2, liuqin_touch=1, pong_backlight=1, and epoch=1796360000"]
+procedure = ["Keep PongPlatform24 as the shared SM8475 implementation; isolate liuqin board data in board.toml, configs/liuqin-*.json, dts/liuqin.dts, and drivers/LiuqinTouch/.", "Validate all XNU patches with scripts/check-xnu-patches.py before CI compilation."]
+findings = ["liuqin shares pong's SoC peripherals (GIC 0x17100000/0x17180000 stride 0x40000, UFS 0x1d84000 SID 0xe0 SPI 265, SMMU 0x15000000) and power/volume keys.", "Touch uses QUP0 SE4 spi@990000 / IRQ gpio21 with Novatek NT36532 instead of Goodix.", "QCA6490 WLAN shares gpio80/gpio204 but omits ldoe7 (pmr735a_l7) and vdd-wlan-ipa (smpe3).", "All 78 XNU patches are verified for exact unified-diff hunk counts by scripts/check-xnu-patches.py."]
+completion = ["Both stage-1 UEFI and stage-2 iPadOS 18.7.10 images boot to SpringBoard on the tablet via RAM-only fastboot boot."]
+limits = ["Internal component, kernel argument and script names retain pong_* for the shared SM8475 implementation.", "Memory table currently targets the 8 GB variant."]
+next_action = ["Keep board.toml and ci-volume-layout.json synced with active kernel builds and add 12 GB memory profile documentation if needed."]
+evidence = [
+  {kind = "source", reference = "configs/liuqin-board.json", result = "Board data file read by scripts/make-pong-adt-ipados18.py --board liuqin."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "Booted liuqin-xnu-initial.img via RAM-only fastboot boot to native 1800x2880 iPadOS 18.7.10 SpringBoard with 8-core SMP, GPU, touch, backlight, 2.8K keyboard, USB-CDC console and Wi-Fi.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]
+
+[[area]]
+id = "firmware"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["tools/fetch-liuqin-stock.py", "scripts/build-bootimg.py", "scripts/check-pongfat-crc.py", "docs/pongfat-crc.zh.md"]
+inputs = ["uefi-liuqin branch liuqin: Platforms/Xiaomi/liuqinPkg derived from pongPkg", "stock Cape SoC base DTB from liuqin vendor_boot (msm-id 0x212/0x213/0x21c, board-id 0x10008)"]
+configuration = ["FD 0xA7100000 +0x300000 inside the stock UEFI FD window; SimpleFbDxe GOP on 0xB8000000 1800x2880 stride 7200; Android boot v4 + PONGFAT1 payload container"]
+procedure = ["Build uefi-liuqin via liuqin-uefi.yml or package.yml, verify PONGFAT1 CRC32 with scripts/check-pongfat-crc.py, and boot with fastboot boot."]
+findings = ["PongBootMemoryDxe Publish() validates the PONGFAT1 CRC32 over the full FAT image and silently drops mismatched payloads; any local boot image edit must run scripts/check-pongfat-crc.py --fix.", "ExitBootServices and DarwinBoot handoff execute reliably from stock ABL via fastboot boot."]
+completion = ["Mu-liuqin.img enters the UniXNU menu and liuqin-xnu-initial.img hands off cleanly to XNU."]
+limits = ["FVMAIN free space in liuqinPkg is tight (~2.6 KiB free)."]
+next_action = ["Maintain uefi-liuqin sync with DarwinBoot updates while keeping FVMAIN within budget."]
+evidence = [
+  {kind = "source", reference = "docs/pongfat-crc.zh.md", result = "Documents the PONGFAT1 CRC32 layout and verification workflow."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "UEFI + DarwinBoot handed off to XNU 11417.140.69 on liuqin hardware via fastboot boot.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]
+
+[[area]]
+id = "memory"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["configs/liuqin-memory-sm8475.json", "scripts/gen-liuqin-memory.py"]
+inputs = ["8 GB unit /memory from stock ABL (5 banks, 7.81 GiB)", "union of mainline liuqin reserved-memory, stock V14.0.9.0.TMYCNXM uefiplat.cfg, and SM8475 vendor capture"]
+configuration = ["58 distinct reserved ranges excluded; 12 allocatable ranges (6.33 GiB); 4 GiB XNU owned window mapped cleanly without overlapping ramoops at 0xA7000000"]
+procedure = ["python3 scripts/gen-liuqin-memory.py [--fetch] [--dram base:size,...] regenerates memory config and dts/liuqin.dts."]
+findings = ["All stock Reserv/RtData regions including HYP Reserved (0x830000000 +0x10000000) are excluded.", "XNU boots to full multi-process iPadOS 18 desktop and runs WebKit/Safari under sustained load without memory translation faults."]
+completion = ["XNU boots cleanly and operates under heavy userspace and DMA load without memory faults."]
+limits = ["12 GB hardware variants require regenerating configs/liuqin-memory-sm8475.json with their own --dram map."]
+next_action = ["Optionally add a 12 GB profile once a 12 GB device memory map is contributed."]
+evidence = [
+  {kind = "source", reference = "scripts/gen-liuqin-memory.py", result = "Generates 5 DRAM banks, 99 reserved entries, and 12 allocatable ranges."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "Device ran iPadOS 18.7.10 SpringBoard, Safari/WebKit, GPU and 64 MiB Wi-Fi SMMU DMA arena cleanly with zero memory faults.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]
+
+[[area]]
+id = "display"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["configs/liuqin-board.json", "drivers/PongPower/LiuqinBacklight.cpp", "configs/liuqin_ipados18_defconfig", "userland/ui_compat18.c"]
+inputs = ["CSOT m81_42_02_0b NT36532 TDDI dual-DSI LCD, 1800x2880 (900x1440 @ 2x)", "KTZ8866 backlight at QUP0 SE1 (i2c@984000, gpio4/gpio5), addr 0x11, 11-bit brightness"]
+configuration = ["Native 1800x2880 @ 2x display with MiniIOMobileFramebuffer + Adreno 730 scanout", "CONFIG_XNU_PONG_BACKLIGHT=y builds LiuqinBacklight.cpp; pong_backlight=1 enables brightness slider control"]
+procedure = ["Drive KTZ8866 over GENI I2C at 100 kHz (LSB, MSB, enable bit), leaving ABL bias/sink setup intact.", "Apply native 2.8K iPadOS 18 UI compatibility hooks via libpong-ui18.dylib."]
+findings = ["Native 1800x2880 SpringBoard and apps render cleanly with GPU acceleration.", "KTZ8866 brightness control works via Control Center slider without disturbing panel bias.", "Native 2.8K soft keyboard layout required hooking TextInputUI's 815pt threshold, fixing 0x17->0x19 iPad flick styling, and setting proportional 900x310 keyboard height in userland/ui_compat18.c."]
+completion = ["Native 2.8K SpringBoard renders smoothly, brightness slider works, and native soft keyboard layout is properly scaled."]
+limits = ["Refresh rate stays at ABL-configured mode; no dynamic refresh-rate switching."]
+next_action = ["Keep UI adapter synced with future OS profile updates."]
+evidence = [
+  {kind = "source", reference = "drivers/PongPower/LiuqinBacklight.cpp", result = "KTZ8866 GENI I2C backlight driver with CoreBrightness conformance."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "Verified native 1800x2880 display, KTZ8866 brightness control, and properly scaled 2.8K iPadOS soft keyboard on hardware.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]
+
+[[area]]
+id = "input"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["dts/liuqin.dts", "configs/liuqin-board.json", "drivers/LiuqinTouch/liuqin_nvt.c", "patches/xnu-ipados18/zzzzzzzzzz-liuqin-nt36532-touch.patch", "userland/ui_compat18.c"]
+inputs = ["NT36532 on QUP0 SE4 spi@990000 CS0, IRQ gpio21, no reset line", "Novatek stock touch firmware images (CSOT m81_42_02_0b / Tianma m81_36_02_0a)"]
+configuration = ["liuqin_touch=1 selects the NT36532 driver; embedded touch firmware downloaded at boot", "pong_kb_ipad810=1 enables the 2.8K native iPad soft keyboard sizing/styling path in libpong-ui18.dylib"]
+procedure = ["Download NT36532 firmware over QUP0 SE4 SPI with hardware CRC handshake and feed 65-byte multi-touch reports through /dev/pong-touch."]
+findings = ["NT36532 firmware download and multi-touch reporting work reliably on native 1800x2880 SpringBoard and apps.", "Native 2.8K iPad soft keyboard height and key layout are verified on device after commit fe99f33."]
+completion = ["Multi-touch and native soft keyboard work reliably across SpringBoard, Settings, and Safari."]
+limits = ["Stylus/pen-specific events are not yet mapped."]
+next_action = ["Optional stylus input mapping after core Wi-Fi and audio work."]
+evidence = [
+  {kind = "source", reference = "drivers/LiuqinTouch/liuqin_nvt.c", result = "NT36532 SPI firmware download and 65-byte touch report driver."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "Verified responsive multi-touch and native 2.8K keyboard input on hardware.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]
+
+[[area]]
+id = "storage"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["board.toml", "ci-volume-layout.json", "docs/userdata-geometry.zh.md", "tools/parse-gpt.py"]
+inputs = ["UFS host 0x1d84000, SID 0xe0, SPI 265", "liuqin LUN 0 GPT userdata window 0x2A1600..0x1D143FA (4 KiB sectors, 105.795 GiB)"]
+configuration = ["board.toml [userdata] defines the exact 105.795 GiB userdata window; ci-volume-layout.json records the flashed APFS OS/SystemOS/Data volume UUIDs for kernel-only rebuilds"]
+procedure = ["Flash userdata.sparse.img from a full package.yml run once, then reuse its volume UUIDs via reuse_userdata_run for fast kernel/boot-only iterations."]
+findings = ["Native UFS driver mounts APFS OS, SystemOS, and Data volumes reliably on hardware.", "Keeping ci-volume-layout.json aligned with the flashed userdata UUIDs prevents root-matching mismatches on kernel-only CI runs."]
+completion = ["UFS block storage and APFS root/system/data volumes mount and persist cleanly across boots."]
+limits = ["Only 128 GB UFS userdata geometry is encoded by default in board.toml; 256/512 GB units must update last_lba from fastboot getvar partition-size:userdata."]
+next_action = ["Document 256/512 GB userdata LBA calculation if users report other storage SKUs."]
+evidence = [
+  {kind = "source", reference = "docs/userdata-geometry.zh.md", result = "Records LUN 0 GPT derivation and four independent cross-checks."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/46603935169", result = "Flashed userdata.sparse.img (105.795 GiB window) and mounted APFS OS/SystemOS/Data volumes on hardware.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]
+
+[[area]]
+id = "packaging"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = [".github/workflows/package.yml", ".github/workflows/build-ui.yml", "scripts/finalize-pong-adt.py", "scripts/prepare-liuqin-firmware-packages.py"]
+inputs = ["macOS package workflow (kernel, payload, PONGFAT1 boot image) plus encrypted stock firmware release", "uefi-liuqin branch liuqin"]
+configuration = ["package.yml supports both full IPSW+userdata builds and fast kernel-only builds via reuse_userdata_run; build-ui.yml builds libpong-ui18.dylib in ~35s"]
+procedure = ["Run package.yml on GitHub Actions, download and decrypt liuqin-package.7z, verify CRC with check-pongfat-crc.py, and boot with fastboot boot."]
+findings = ["Full and reuse_userdata_run CI pipelines run green end to end with ccache.", "Standalone build-ui.yml allows rapid userland UI iteration without rebuilding XNU."]
+completion = ["Encrypted CI artifacts decrypt cleanly, pass PONGFAT1 CRC check, and boot on hardware."]
+limits = ["Builds require GitHub Actions macOS runners and repository secrets for artifact encryption and stock firmware retrieval."]
+next_action = ["Maintain CI workflows and keep build times low via ccache and reuse_userdata_run."]
+evidence = [
+  {kind = "host", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "Green kernel-only package run (reusing userdata run 46603935169), PONGFAT1 CRC OK (15f41f48).", command = "gh workflow run package.yml -R document97/UniXNU-liuqin --ref liuqin -f prelink=true -f reuse_userdata_run=46603935169", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "Booted packaged liuqin-xnu-initial.img directly on Xiaomi Pad 6 Pro via fastboot boot.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]
+
+[[area]]
+id = "cpu"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["board.toml", "dts/liuqin.dts", "configs/liuqin_ipados18_defconfig", "drivers/ArmCpu/ArmCpu.cpp", "patches/xnu-ipados18/zzzzzzzzzzzzzzzz-liuqin-smp-cntvoff-sync.patch"]
+inputs = ["SM8475 8-core cluster (1x Cortex-X3 + 3x Cortex-A710 + 4x Cortex-A510)", "GICv3 distributor 0x17100000 and redistributors 0x17180000 stride 0x40000"]
+configuration = ["cpus=8 in board.toml with ArmCpu GICv3/CNTV driver and SMP cntvoff synchronization patch"]
+procedure = ["Bring up secondary CPUs via PSCI with synchronized CNTV timers and ArmCpu SPI attachment."]
+findings = ["All 8 SM8475 cores boot and schedule iPadOS 18 workloads reliably on hardware.", "armcpu_spi_attach cleanly routes shared peripheral interrupts (UFS, GPU, ADSP IPCC, PCIe0)."]
+completion = ["All 8 cores online and stable under multi-process workloads."]
+limits = ["No dynamic cpufreq/OPP scaling yet."]
+next_action = ["Evaluate OPP/cpufreq tuning after Wi-Fi and audio milestones."]
+evidence = [
+  {kind = "source", reference = "patches/xnu-ipados18/zzzzzzzzzzzzzzzz-liuqin-smp-cntvoff-sync.patch", result = "Synchronizes CNTV offset across SM8475 SMP bring-up."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "8-core SMP verified live on hardware across SpringBoard, WebKit and sustained Wi-Fi traffic.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]
+
+[[area]]
+id = "gpu"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["board.toml", "configs/liuqin_ipados18_defconfig", "drivers/PongAdreno", "drivers/PongMetal", "userland/ui_compat18.c", "docs/HANDOFF-2026-12.zh.md"]
+inputs = ["Adreno 730 GPU, GMU firmware, and liuqin-signed a730 ZAP firmware from stock vendor partition"]
+configuration = ["NativeAdreno + MiniIOMobileFramebuffer + PongMetal enabled for iPadOS 18.7.10 (22H374) at native 1800x2880; pong_gpu_pwrlevel=4 (710 MHz, DDR=10), pong_gmem=0 (sysmem,nocb), interrupt-masked-debug-mode=0, sched_preemption_disable_debug_mode=0"]
+procedure = ["Stage liuqin's signed a730 ZAP firmware during packaging, keep max_pages=8 cache batching and expanded VA pool, and run with IOSurface explicit sync and OOM retry."]
+findings = ["max_pages=8, expanded GPU VA leases, and IOSurface explicit cache sync reduced [gpu cache] flush traffic 5.0x (279.3 -> 56.4 MiB/submit) on run 47310475626 with zero white-screen stalls.", "surfaceBuffer() OOM trim-and-retry rescued a live backboardd 1800x2880 OutOfMemory(Device) refusal.", "Experimental fb_beat=0 + scanout_opaque zero-flush reached 67 FPS peak but triggered a reproducible 281.7 ms backboardd GPU stall / white screen after 3.5-4.5 min (even at 710 MHz); both are now opt-in (pong_scanout_opt=1 / fb_beat=0) and off by default.", "Safari complex pages still exhibit blocky 1024x1024 dark/gray tiles and WebKit.GPU 684 MB Jetsam kills due to MiniIOSurface lacking true VM_PURGABLE_VOLATILE eviction and selector 44 (IOSurfaceSetOwnershipIdentity).", "Turnip GMEM (pong_gmem=1 / TU_DEBUG=nocb) causes red/blue channel flicker on the current userdata Turnip binary and stays off by default."]
+completion = ["SpringBoard and core apps render through Adreno 730 GPU with stable frame delivery and zero watchdog panics."]
+limits = ["Safari WebKit tile corruption and WebKit.GPU 684 MB Jetsam need MiniIOSurface purgeable/ownership fixes and SurfDiag capture on stable fb_beat=1.", "Experimental fb_beat=0 / pong_scanout_opt=1 need isolated bisecting for the 281.7 ms stall.", "Turnip GMEM requires a rebuilt/fixed libvulkan_freedreno.dylib."]
+next_action = ["Follow docs/HANDOFF-2026-12.zh.md: bisect fb_beat=0 vs pong_scanout_opt=1, capture pong_surf_diag=1 on cn.bing.com with WebKit.GPU exec_inject active, and implement MiniIOSurface VM_PURGABLE_VOLATILE + selector 44."]
+evidence = [
+  {kind = "source", reference = "docs/HANDOFF-2026-12.zh.md", result = "Full Dec 2026 GPU/Metal/WebKit root-cause findings and handoff checklist."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47310475626", result = "Verified max_pages=8, expanded GPU VA pool, and 5.0x IOSurface explicit cache sync reduction on Xiaomi Pad 6 Pro via fastboot boot.", command = "fastboot boot liuqin-xnu-initial.img", revision = "7697ee32b3baf625d06ce56c0efcd2a39130e591"}
+]
+
+[[area]]
+id = "network"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["dts/liuqin.dts", "configs/liuqin_ipados18_defconfig", "configs/pong-wifi-sm8475.json", "drivers/PongWifi", "scripts/stage-liuqin-wifi-firmware.py"]
+inputs = ["QCA6490 on PCIe0: wlan-enable gpio80, reset gpio94, clkreq gpio95, wake gpio96, xo-clk gpio204", "Stock fw/wlan/ (amss20.bin, m3.bin, regdb.bin) and Xiaomi board calibration bd_m81gf.elf staged as bdwlang.elf/bdwlan.elf"]
+configuration = ["pong_wifi=1 and CONFIG_XNU_PONG_WIFI=y", "Removed ldoe7 (pmr735a_l7) and vdd-wlan-ipa (smpe3) rails absent on liuqin; PCIe0 DesignWare MSI attached on GIC SPI 141"]
+procedure = ["Stage bd_m81gf.elf as bdwlang.elf/bdwlan.elf, bring up PCIe0 cold link with liuqin PHY sequence, map 64 MiB SMMU SID 0x1c01 DMA arena, and register en0 via PongWifiNet."]
+findings = ["Removing ldoe7 and syncing layout eliminated the previous white-screen kernel panic after Wi-Fi connect: run 47274391177 transferred 104,257 RX + 61,684 TX packets (~150 MB) with 0 panics and 0 dlil_input stalls.", "Live telemetry revealed two remaining bottlenecks fixed in commit 974cf3b: waitWorker(busy ? 1 : 10) capped polling throughput at ~600 pkt/s, and kAssociate rejected non-0x8 auth_upper bitmasks with EOPNOTSUPP.", "DesignWare MSI on SPI 141 did not yet fire on Iova+0x40; commit 974cf3b aligns the MSI target to page-aligned Iova and adds 30s MSI/DMA arena telemetry."]
+completion = ["QCA6490 associates reliably on 2.4/5 GHz WPA2-PSK, transfers web traffic smoothly without throughput choke or mid-load disconnects."]
+limits = ["Throughput/MSI/reconnect optimization (commit 974cf3b) is currently under CI/device validation.", "Supports Open and WPA2-Personal only (no 802.1X enterprise or pure WPA3-SAE).", "Bluetooth (QCA6490 BT) is not yet enabled."]
+next_action = ["Test CI build 974cf3b on hardware to verify burst-drain throughput, SPI 141 MSI delivery, 5 GHz channel visibility, and DMA arena stability."]
+evidence = [
+  {kind = "source", reference = "drivers/PongWifi/PongWifiPlatform.cpp", result = "SM8475 PCIe0 cold start, SID 0x1c01 SMMU DMA, SPI 141 DesignWare MSI setup, and burst-drain worker loop."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "Verified QCA6490 scan (41 networks), WPA2-PSK association, DHCPv4, and 104,257 RX / 61,684 TX packets (~150 MB) on hardware with zero panics.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]
+
+[[area]]
+id = "audio"
+status = "planned"
+components = ["PongPlatform24"]
+paths = ["board.toml", "configs/liuqin_ipados18_defconfig"]
+inputs = ["4x CS35L41 smart amplifiers (pong uses TFA9873) and ADSP audio path"]
+configuration = ["pong_audio=0 in [payload] kernel_args; ADSP PAS1 runs for battery/PMIC GLINK while audio output stays disabled"]
+procedure = ["Port a CS35L41 codec layer under PongAudioService to replace pong's TFA9873 register sequence."]
+findings = ["PongAudio targets TFA9873 and cleanly stays disabled on liuqin so it does not interfere with ADSP/battery."]
+completion = ["System sounds and media playback output cleanly through the four CS35L41 speakers."]
+limits = ["No speaker or microphone audio yet."]
+next_action = ["Extract and port the liuqin CS35L41 initialization/routing sequence after Wi-Fi optimization stabilizes."]
+evidence = [{kind = "source", reference = "board.toml", result = "kernel_args keep pong_audio=0 while pong_adsp=2 runs battery/PMIC GLINK."}]
+
+[[area]]
+id = "power"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["board.toml", "dts/liuqin.dts", "configs/liuqin_ipados18_defconfig", "drivers/PongPower", "scripts/merge-qcom-mdt.py"]
+inputs = ["PM8350/PMK8350 family PMICs; PON and PM8350 GPIO6 hardware keys", "ADSP PAS1 at liuqin adsp_region 0x9fd00000/0x3100000 and PMIC GLINK battery service", "Merged adsp.mbn from stock fw/adsp/"]
+configuration = ["pong_adsp=2 starts PAS1 and PMIC GLINK battery/USB-online telemetry; pong_buttons=1 enables Power/Vol+/Vol-"]
+procedure = ["Merge signed stock adsp.mdt + adsp.bNN into adsp.mbn via scripts/merge-qcom-mdt.py and expose battery/charger status via PongPower."]
+findings = ["ADSP PAS1 boots cleanly at 0x9fd00000 and reports live USB-online session and battery status over PMIC GLINK.", "Hardware power and volume buttons work reliably."]
+completion = ["Battery percentage, USB charger detection, and hardware buttons work reliably."]
+limits = ["No deep suspend/resume or custom fast-charging policy yet."]
+next_action = ["Maintain stability and evaluate sleep/wake power management later."]
+evidence = [
+  {kind = "source", reference = "scripts/merge-qcom-mdt.py", result = "Rebuilds unmodified signed adsp.mbn from split stock segments."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "Verified ADSP PAS1, PMIC GLINK USB session reporting (source=pmic), and hardware buttons on device.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]
+
+[[area]]
+id = "diagnostics"
+status = "device-verified"
+components = ["PongPlatform24"]
+paths = ["board.toml", "configs/liuqin_ipados18_defconfig", "drivers/PongUsb/PongUsbDevice.h", "drivers/PongPower/PongPower.cpp", "patches/xnu-ipados18/zzzzzzzzz-liuqin-weak-optional-hooks.patch", "patches/xnu-ipados18/zzzzzzzzzzzzzzzzzz-liuqin-panic-usb-flush.patch", "scripts/capture-pong-usb-console-windows.py", "docs/USB-LOGGING-PLAN.zh.md"]
+inputs = ["2 MiB ramoops console ring at stock 0xA7000000", "SM8475 DWC3 USB-CDC serial console (PongUsb) and synchronous panic flush hook"]
+configuration = ["pong_usb=1, CONFIG_XNU_PONG_RAMOOPS_CONSOLE=y at 0xA7000000; pong_ramoops_console_write synchronously invokes pong_usb_panic_flush(250) when panic_active() is non-zero"]
+procedure = ["Capture live kernel and userspace logs over USB-CDC COM port on Windows with scripts/capture-pong-usb-console-windows.py (or Win32 serial reader)."]
+findings = ["DWC3 USB-CDC streams full kernel + launchd/wifid/WebKit logs reliably over USB without requiring a physical UART.", "Adding synchronous pong_usb_panic_flush() ensures XNU panic backtraces flush to USB-CDC even after DebuggerXCall halts secondary CPUs and freezes the USB worker thread."]
+completion = ["Full boot logs, live runtime diagnostics, and kernel panic backtraces can be captured over USB."]
+limits = ["If USB is not yet enumerated before an early-boot panic, pstore/ramoops inspection remains the fallback."]
+next_action = ["Keep USB-CDC console and panic-flush path active for ongoing Wi-Fi and GPU debugging."]
+evidence = [
+  {kind = "source", reference = "patches/xnu-ipados18/zzzzzzzzzzzzzzzzzz-liuqin-panic-usb-flush.patch", result = "Hooks pong_ramoops_console_write under panic_active() to synchronously flush via pong_usb_panic_flush()."},
+  {kind = "device", reference = "https://github.com/document97/UniXNU-liuqin/actions/runs/47274391177", result = "Captured 2.2 MB continuous live kernel + Wi-Fi + WebKit console log over USB-CDC on hardware.", command = "fastboot boot liuqin-xnu-initial.img", revision = "2caeaee1b738864218f6b8a0be17af7e88061773"}
+]

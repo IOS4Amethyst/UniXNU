@@ -25,6 +25,8 @@ Format 2 applies `[kernel] patch_series` in declared order. Series can reference
 | `native-smp-secondary` | Raises `MAX_CPUS` to 8 and uses MPIDR Affinity1 for BCM2837 secondary CPUs |
 | `native-arm-pan` | Enables ARMv8.1 PAN when `XNU_NATIVE_PAN` is set |
 | `native-dt-panic-region` | Reads the panic log region from the device tree and validates it |
+| `zzzzz-video-console-physical-fb` | Maps an untagged low GOP address as a physical framebuffer |
+| `zzzzzz-video-console-text` | Switches the graphics boot console to text when `-textconsole` is set |
 
 ## Four-kilobyte pages
 
@@ -83,6 +85,7 @@ Format 2 applies `[kernel] patch_series` in declared order. Series can reference
 | `native-priv-work-interval` | Grants `PRIV_WORK_INTERVAL` before policy evaluation |
 | `native-work-interval-soft-fail` | Soft-fails a refused CA client work interval |
 | `native-union-getattrlistbulk` | Continues a bulk directory read in the lower union directory |
+| `native-union-statfs-fsid` | Reports the root volume's file system number through `statfs64` for a union over the root |
 | `null-root-media` | Handles a null root in `IOService::setRootMedia` |
 | `published-freezer-condition` | Fixes the freezer default condition |
 

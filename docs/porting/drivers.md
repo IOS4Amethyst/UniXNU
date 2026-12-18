@@ -36,19 +36,24 @@ Use the reported target tree for low-level build commands. Components are under
 
 | Order | Capability | Adaptation guide | Implementation to inspect |
 | --- | --- | --- | --- |
-| 1 | CPU, interrupts, timer, RAM, DMA | [Platform and memory](/porting/platform) | ArmDTPlatform, ArmCpu, ArmSmmu4K, SoC DTSI |
-| 2 | Storage, root, persistent Data | [UFS](/porting/ufs) and [block/root integration](/porting/platform#block-and-os-services) | ShengUfs, RamBlock, VirtioMmioBlock, VerifiedRoot |
-| 3 | Framebuffer, refresh, brightness | [Display and brightness](/porting/display) | GopFramebuffer, DisplayTimingProbe, AppleARMBacklight, GeniI2c |
-| 4 | Touch and physical buttons | [Input](/porting/input) | QcomGeniSpi, ShengNovatekTouch, ShengHidInput, ButtonProbe |
-| 5 | GPU and Metal | [GPU](/porting/gpu) | Adreno740, AdrenoMetal, Sm8550Platform, AdrenoFirmware, AdrenoPM4, AirNir |
-| 6 | Wi-Fi | [Network](/porting/network) | Ath12kWifi, WifiProbe, WifiNet, MhiBoot |
-| 6a | Baseband and cellular, when fitted | [Baseband](/porting/baseband) | QcomBaseband, modem boot, QRTR, IPA/GSI |
-| 7 | DSP, audio, battery, CPU frequency, platform power | [DSP and power](/porting/power) | AdspProbe, AudioProbe, ShengBattery, CpuFreqProbe, ShengPlatformPower |
-| 8 | OS services and packaging | [OS integration](/porting/platform#block-and-os-services) and [firmware](/porting/uefi-firmware) | SoftwareAES, AppleKeyStoreState, XnuPrelink, DarwinBoot, ShengPreflight |
+| 1 | CPU, interrupts, timer, RAM, page tables, DMA | [Platform and memory](/porting/platform), [Page tables](/porting/page-tables) | `ArmDTPlatform`, `ArmCpu`, `ArmSmmu4K`, SoC DTSI |
+| 2 | Storage, root, persistent Data | [UFS](/porting/ufs) and [block/root integration](/porting/platform#block-and-os-services) | `ShengUfs`, `RamBlock`, `VirtioMmioBlock`, `VerifiedRoot` |
+| 3 | Framebuffer, DPU 9.0, refresh, brightness | [Display and brightness](/porting/display) | `GopFramebuffer`, `ShengBacklight`, `DisplayTimingProbe`, `GeniI2c` |
+| 4 | Touch, stylus, buttons, keyboard and trackpad | [Input](/porting/input) | `QcomGeniSpi`, `ShengNovatekTouch`, `ShengHidInput`, `ButtonProbe`, `KeyboardCover` |
+| 5 | GPU and NativeMetal | [GPU and NativeMetal](/porting/gpu), [GPU diagnostics](/porting/gpu-diagnostics) | `Adreno740`, `NativeMetal` (mainline), `Sm8550Platform`, `AdrenoFirmware`, `AdrenoPM4`, `AirNir` |
+| 6 | Wi-Fi | [Wi-Fi](/porting/network) | `Ath12kWifi`, `WifiProbe`, `WifiNet`, MHI M3, AWDL |
+| 7 | Bluetooth | [Bluetooth](/porting/bluetooth) | `QcaBluetooth`, GENI DMA, `UART.SK`, `BlueTool`, BLE Continuity RPA |
+| 8 | USB and Type-C | [USB](/porting/usb) | `QcomDwc3`, `AppleUSBXDCI`, `AppleUSBXHCI`, UCSI, eUSB2, QMP USB3/DP PHY |
+| 9 | Audio | [Audio](/porting/audio) | `NativeIOA2Audio` (iOS/iPadOS 27), SM8550 ADSP/GPR/AudioReach, CS35L43 HALO DSP, macOS HAL |
+| 10 | Hardware video codecs | [Video codecs](/porting/video) | `QcomIris` (SM8550 VPU30/HFI v6), VideoToolbox paravirt host |
+| 11 | Baseband and cellular (when fitted) | [Baseband](/porting/baseband) | `QcomSdx70Baseband` (SM8550/X70, iOS 27), `QcomBaseband` (SC7180/IPA v4.2, iOS 17) |
+| 12 | Security, Keychain, Apple ID, Apple Music | [Security and Apple services](/porting/security-services) | `SoftwareAES`, `AppleKeyStoreState`, `VerifiedRoot`, `IdsCompat`, `AppleAuthCompat`, `CoreFPHelper`, `MusicBridge` |
+| 13 | Battery, charging, DVFS, thermal and sleep | [Power, thermal and sleep](/porting/power) | `AdspProbe`, `ShengBattery`, `CpuFreqProbe`, `GpuPowerProbe`, `ShengPlatformPower` |
 
 Each guide links the interfaces and reference implementations to inspect.
 Implement controller, power and DMA operations for the target hardware, then
 qualify private ABI bindings against the selected OS kernelcache.
+For macOS, add the [macOS adaptations](/porting/macos#drivers).
 
 ## 3. Connect initialization, ABI and build inputs {#build-integration}
 
@@ -56,15 +61,15 @@ Read these working integration references:
 
 | Source | What to trace |
 | --- | --- |
-| [board.toml](https://github.com/UniXNU/UniXNU-sheng/blob/516a780473a2ac59c8b438e132bb60204dda9e22/board.toml) | Component selection and ordered archive commands |
-| [build-gop-legacy-display.py](https://github.com/UniXNU/UniXNU-sheng/blob/516a780473a2ac59c8b438e132bb60204dda9e22/scripts/build-gop-legacy-display.py#L253) | Kernel compile-record reuse, source objects, ABI inputs and archive creation |
-| [LegacyDisplayProbe.cpp](https://github.com/UniXNU/UniXNU-sheng/blob/516a780473a2ac59c8b438e132bb60204dda9e22/package/LegacyDisplayProbe.cpp#L493) | `native_legacy_display_late_probe`: board initialization calls and dependency order |
-| [BatteryProbe.cpp](https://github.com/UniXNU/UniXNU-sheng/blob/516a780473a2ac59c8b438e132bb60204dda9e22/package/BatteryProbe.cpp#L16) | `OSMetaClass::preModLoad/postModLoad` around a late class initializer |
-| [Built-in driver example](/drivers/xnu-drivers#driver-class) | `IOService` lifecycle, provider matching and archive/link setup |
+| [board.toml](https://github.com/UniXNU/UniXNU-sheng/blob/main/board.toml) | Component selection and ordered archive commands |
+| [build-gop-legacy-display.py](https://github.com/UniXNU/UniXNU-sheng/blob/main/scripts/build-gop-legacy-display.py) | Kernel compile-record reuse, source objects, ABI inputs, and archive creation |
+| [LegacyDisplayProbe.cpp](https://github.com/UniXNU/UniXNU-sheng/blob/main/package/LegacyDisplayProbe.cpp) | `native_legacy_display_late_probe`: board initialization calls and dependency order |
+| [BatteryProbe.cpp](https://github.com/UniXNU/UniXNU-sheng/blob/main/package/BatteryProbe.cpp) | `OSMetaClass::preModLoad/postModLoad` around a late class initializer |
+| [Driver class example](/porting/driver-development#driver-class) | `IOService` lifecycle, provider matching, and archive/link setup |
 
 1. **Choose the startup path.** A provider-matched service needs a personality,
    `probe/start` and the provider properties described in
-   [matching](/drivers/device-tree-matching). A board-started service needs an
+   [matching](/porting/driver-development#matching). A board-started service needs an
    explicit caller after its resources and OS dependencies exist. Keep class
    initialization consistent with the selected build's normal or late registration.
 2. **Complete resource cleanup.** Pair each mapping, interrupt, work-loop source,
@@ -72,7 +77,7 @@ Read these working integration references:
    Stop new requests, cancel/drain outstanding work, then release those resources
    on initialization failure, detach and reset.
 3. **Compile for the selected OS.** Use that kernel's generated headers and compile
-   records as described in [XNU drivers](/drivers/xnu-drivers#compile-against-the-kernel-abi).
+   records as described in [compile against the kernel ABI](/porting/driver-development#compile-against-the-kernel-abi).
    For private interfaces, record the class layout, virtual-method slots, selectors,
    argument structures and symbol bindings against the selected kernelcache.
    Supply the candidate/audit files required by the chosen recipe through
@@ -86,7 +91,7 @@ Read these working integration references:
    `[components] include` list. Place `component:<ID>` or the device script command
    in `[kernel] archives` in dependency order. With archive builds, enable
    `CONFIG_XNU_BUILD_ARCHIVES=y`. Set the consumed driver flags/archive paths and
-   [link inputs](/drivers/xnu-drivers#link-into-the-kernel). Trace a new flag through
+   [link inputs](/porting/driver-development#link-into-the-kernel). Trace a new flag through
    the build scripts and its initialization caller.
 6. **Check the resolved inputs.** Run `./unixnu status --json` from the main checkout.
    Confirm source revisions, dependency order and the archive path. Run

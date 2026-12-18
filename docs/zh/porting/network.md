@@ -1,7 +1,7 @@
 # Wi-Fi 适配
 
 先完成[平台中断和 DMA](/zh/porting/platform)。确认无线芯片、PCI ID、固件和 board-data 变体。
-实现回调前阅读 [Ath12kWifi](/zh/drivers/ath12k-wifi)和 `include/nw_abi.h`。
+实现回调前阅读 `Ath12kWifi`和 `include/nw_abi.h`。
 
 实现后按[驱动接入步骤](/zh/porting/drivers#build-integration)连接初始化调用、归档配方和 OS ABI，
 再执行本页对应的硬件验证。
@@ -13,10 +13,10 @@
 
 | 实现部分 | 源码 | 阅读与实现内容 |
 | --- | --- | --- |
-| 可复用接口 | [nw_abi.h](https://github.com/UniXNU/Ath12kWifi/blob/f6bf561f92cc42761bdd417fce1d53fe1db9477c/include/nw_abi.h#L9) | `lx_platform`、`nw_board`、`nw_wifi_events` 与 station 调用 |
-| 工作线程实现 | [nw_wifi.c](https://github.com/UniXNU/Ath12kWifi/blob/f6bf561f92cc42761bdd417fce1d53fe1db9477c/src/nw_wifi.c) | `nw_wifi_start/step/stop` 与事件分发 |
-| 硬件集成 | [WifiProbe.cpp](https://github.com/UniXNU/UniXNU-sheng/blob/516a780473a2ac59c8b438e132bb60204dda9e22/package/WifiProbe.cpp) | PCIe、MSI、DMA 分配及固件访问回调 |
-| OS 集成 | [WifiNet.cpp](https://github.com/UniXNU/UniXNU-sheng/blob/516a780473a2ac59c8b438e132bb60204dda9e22/package/WifiNet.cpp) | 网络服务、Apple80211 请求和收发所有权 |
+| 可复用接口 | [nw_abi.h](https://github.com/UniXNU/Ath12kWifi/blob/main/include/nw_abi.h) | `lx_platform`、`nw_board`、`nw_wifi_events` 与 station 调用 |
+| 工作线程实现 | [nw_wifi.c](https://github.com/UniXNU/Ath12kWifi/blob/main/src/nw_wifi.c) | `nw_wifi_start/step/stop` 与事件分发 |
+| 硬件集成 | [WifiProbe.cpp](https://github.com/UniXNU/UniXNU-sheng/blob/main/package/WifiProbe.cpp) | PCIe、MSI、DMA 分配及固件访问回调 |
+| OS 集成 | [WifiNet.cpp](https://github.com/UniXNU/UniXNU-sheng/blob/main/package/WifiNet.cpp) | 网络服务、Apple80211 请求和收发所有权 |
 
 ## 1. 区分集成层次
 
@@ -37,7 +37,7 @@
 5. 建立端点 DMA 范围，确认分配缓冲区在选定缓存策略下可达。
 6. 接入 MSI 并确认中断到达，再依赖中断推进驱动。
 
-**预期结果：** 端点正确、BAR 可读、DMA 可用且中断到达。参考探针用 `sheng-wifi` 选择阶段：
+**预期结果：** 端点正确、BAR 可读、DMA 可用且中断到达。参考探针用 `wifi` 选择阶段：
 1 检查交接状态，2 启动链路，4 检查端点。当前端点路径在阶段 5 及以上进入可复用协议栈，由协议栈执行 MHI 和固件启动。
 在新设备启用前阅读对应阶段源码。
 
@@ -84,7 +84,7 @@ rg -n 'nativewifi|wifi_module_objs|WifiNet|WifiProbe' scripts/build-gop-legacy-d
 ## WCN7850 参考实现 {#sheng}
 
 参考实现能加入 WPA2-Personal 网络，通过 DHCP 获得地址并加载网页。
-`sheng-wifi=5` 启动 Wi-Fi；`sheng-wifi-aj=0` 让设置应用负责加入网络。
+`wifi=5` 启动 Wi-Fi；`wifi-aj=0` 让设置应用负责加入网络。
 
 | 方面 | 结论 |
 | --- | --- |
@@ -99,4 +99,4 @@ rg -n 'nativewifi|wifi_module_objs|WifiNet|WifiProbe' scripts/build-gop-legacy-d
 
 ## 下一步
 
-有基带的设备继续[基带与移动网络](/zh/porting/baseband)，其余设备继续 [DSP、音频和电源](/zh/porting/power)。也可返回[驱动清单](/zh/porting/drivers)。
+继续[蓝牙](/zh/porting/bluetooth)。也可返回[驱动清单](/zh/porting/drivers)。
