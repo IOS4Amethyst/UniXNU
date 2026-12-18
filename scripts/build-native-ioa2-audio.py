@@ -21,11 +21,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kernel_target import ARCH, TRIPLE, check_object
+from kernel_target import ARCH, CONFIG_LEVEL, OBJECT_TREE, TRIPLE, check_object
 
 DEFAULT_SOURCE = Path(os.environ.get('NATIVE_IOA2_AUDIO_DIR') or (ROOT / 'drivers/NativeIOA2Audio'))
 DEFAULT_OUT = ROOT / 'build/native-ioa2-audio'
-DEFAULT_RECIPE = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
+DEFAULT_RECIPE = ROOT / OBJECT_TREE / 'iokit' / CONFIG_LEVEL / 'IOPlatformExpert.cpo.json'
 DEFAULT_ABI = 'ios27-24A446'
 
 
