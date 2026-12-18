@@ -39,7 +39,7 @@ def xnu_env(ctx):
     # The kernel configuration level. Defaults to DEVELOPMENT, the bring-up level, so an existing
     # board keeps its object tree, its stamps and a byte-identical kernel. A board selects RELEASE
     # with [kernel] config_level; the kernel scripts and the archive builders both read this.
-    if ctx and ctx.schema_version == 2:
+    if ctx and getattr(ctx, 'schema_version', None) == 2:
         env['UNIXNU_XNU_CONFIG_LEVEL'] = ctx.board.get('kernel', {}).get('config_level', 'DEVELOPMENT')
     return env
 
