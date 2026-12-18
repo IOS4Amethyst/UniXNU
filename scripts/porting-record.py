@@ -120,7 +120,7 @@ def check(device, base=None):
     board = tomllib.loads((device / 'board.toml').read_text())
     validate(record, board, str(device))
     for area in record['area']:
-        for item in area['evidence']:
+        for item in area.get('evidence', []):
             if not item['reference'].startswith('https://'):
                 need((device / item['reference']).is_file(), f'{area["id"]}: evidence file missing: {item["reference"]}')
     if base and set(base) != {'0'}:
@@ -129,12 +129,32 @@ def check(device, base=None):
         previous = {a['id']: a for a in old.get('area', [])}
         current = {a['id']: a for a in record['area']}
         changed = git(device, 'diff', '--name-only', '--no-renames', base, 'HEAD').splitlines()
-        check_changes(previous, current, changed)
+        check_changes(previous, current, changed, device)
     print(f'{record["device"]["name"]}: {len(record["area"])} structured areas checked')
     return record
 
 
-def check_changes(previous, current, changed):
+def published_evidence_matches(device, area, paths):
+    if device is None:
+        return False
+    for item in area.get('evidence', []):
+        revision = item.get('revision', '')
+        if item['kind'] not in ('host', 'device') or not re.fullmatch(r'[0-9a-f]{40}', revision):
+            continue
+        ancestor = subprocess.run(['git', '-C', str(device), 'merge-base', '--is-ancestor', revision, 'HEAD'],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if ancestor.returncode:
+            continue
+        same = subprocess.run(['git', '-C', str(device), 'diff', '--quiet', revision, 'HEAD', '--', *paths],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if same.returncode == 0:
+            return True
+    return False
+
+
+def check_changes(previous, current, changed, device=None):
+    source_paths = [path for path in changed if path != 'porting.toml' and not path.lower().endswith(('.md', '.rst'))]
+    covered = set()
     for path in changed:
         if path == 'porting.toml' or path.lower().endswith(('.md', '.rst')):
             continue
@@ -142,14 +162,20 @@ def check_changes(previous, current, changed):
             fnmatch.fnmatchcase(path, pattern) for pattern in area['paths'] + previous.get(key, {}).get('paths', []))}
         need(bool(owners), f'{path}: add its owner area and paths to porting.toml')
         for owner in owners:
+            if owner in covered:
+                continue
             before = previous.get(owner, {})
-            need(any(current[owner][key] != before.get(key) for key in ('findings', 'evidence')),
+            owned = [name for name in source_paths if any(fnmatch.fnmatchcase(name, pattern)
+                     for pattern in current[owner]['paths'] + before.get('paths', []))]
+            updated = any(current[owner].get(key) != before.get(key) for key in ('findings', 'evidence'))
+            need(updated or published_evidence_matches(device, current[owner], owned),
                  f'{path}: update {owner} findings or evidence with this change')
+            covered.add(owner)
 
 def markdown_text(value):
     """Render record prose as text in Markdown and Vue templates."""
     value = escape(value, quote=False).replace('{', '&#123;').replace('}', '&#125;')
-    return re.sub(r'([\\`*\[\]()#!|_~])', r'\\\1', value).replace('\n', ' ')
+    return re.sub(r'([\\`*\[\]()#!|_~])', r'\\\1', value).replace('\n', ' ').rstrip()
 
 
 def render(record, repository, revision, zh=False):
@@ -159,18 +185,26 @@ def render(record, repository, revision, zh=False):
              ('源记录' if zh else 'Source record') + f': [porting.toml]({url}/porting.toml), `{revision}`.', '',
              ('本页按设备记录自动生成。' if zh else 'This page is generated from the device record.'), '',
              '| ' + ('部分 | 状态' if zh else 'Area | Status') + ' |', '| --- | --- |']
+    anchors = []
+    seen_anchors = {}
     for area in record['area']:
+        base = area['id']
+        count = seen_anchors.get(base, 0) + 1
+        seen_anchors[base] = count
+        anchors.append(base if count == 1 else f'{base}-{count}')
+    for area, anchor in zip(record['area'], anchors):
         title = AREAS.get(area['id'], (area['id'], area['id']))[locale]
-        lines.append(f'| [{title}](#{area["id"]}) | `{area["status"]}` |')
-    for area in record['area']:
+        lines.append(f'| [{title}](#{anchor}) | `{area["status"]}` |')
+    for area, anchor in zip(record['area'], anchors):
         title = AREAS.get(area['id'], (area['id'], area['id']))[locale]
-        lines += ['', f'## {title} {{#{area["id"]}}}', '', f'`{area["status"]}`', '']
+        lines += ['', f'## {title} {{#{anchor}}}', '', f'`{area["status"]}`', '']
         if area['components']:
             lines += [('组件' if zh else 'Components') + ': ' + ', '.join(f'`{c}`' for c in area['components']) + '.', '']
         for key, labels in FIELDS.items():
-            lines += [f'### {labels[locale]}', ''] + ['- ' + markdown_text(entry) for entry in area[key]] + ['']
-        lines += ['### ' + ('证据' if zh else 'Evidence'), '']
-        for item in area['evidence']:
+            lines += [f'### {labels[locale]} {{#{anchor}-{key}}}', ''] + ['- ' + markdown_text(entry) for entry in area[key]] + ['']
+        lines += ['### ' + ('证据' if zh else 'Evidence') + f' {{#{anchor}-evidence}}', '']
+        evidence = area.get('evidence', [])
+        for item in evidence:
             ref = item['reference']
             link = ref if ref.startswith('https://') else f'{url}/{ref}'
             link = quote(link, safe='/:?&=+%~@#')
@@ -178,7 +212,7 @@ def render(record, repository, revision, zh=False):
             if item.get('command'):
                 command = escape(item['command'], quote=False).replace('{', '&#123;').replace('}', '&#125;')
                 lines += [f'  Command: <code>{command}</code>. Revision: `{item["revision"]}`.']
-        if not area['evidence']:
+        if not evidence:
             lines += [('按下一步操作收集证据。' if zh else 'Collect evidence using the next action.')]
     return '\n'.join(lines + ['', '</div>']) + '\n'
 

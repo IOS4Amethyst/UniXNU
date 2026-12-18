@@ -96,7 +96,7 @@ unixnu release [--os VERSION] [--no-deps] [--check]
 | 选项 | 含义 |
 | --- | --- |
 | `-D DIR`、`--device DIR` | 设备仓库 |
-| `--os VERSION` | 本次运行的 OS profile：`17`、`27` 或 `profiles/os` 目录名，输出目录随之变化 |
+| `--os VERSION` | 本次运行的 OS profile：`17`、`26`、`27`、`macos-27` 或 `profiles/os` 目录名，输出目录随之变化 |
 | `--out DIR` | 输出根 |
 | `-j N`、`--jobs N` | 并行任务 |
 | `--local DIR` | 与本仓库布局相同的本地树 |
@@ -112,6 +112,7 @@ unixnu release [--os VERSION] [--no-deps] [--check]
 | `--skip-preflight` | 跳过板级预检 |
 | `--kernel FILE` | 负载使用的预链接内核 |
 | `--kernel-arg NAME[=VALUE]` | 额外内核参数；与 `[payload] kernel_args` 同名时替换，可重复 |
+| `--boot-menu-theme THEME` | 写入 `EFI/UniXNU/unixnu.toml` `[ui]` 段的启动菜单主题：`default` 或 `oc-like`（`UNIXNU_BOOT_MENU_THEME`） |
 | `--trust-cache FILE` | trust cache 包 |
 | `--owner-trust-cache FILE` | owner 签名的包，包含原始缓存和额外模块。替换 `--trust-cache`，并跳过板级允许列表 |
 | `--skip-setup` | 在 Data 种子副本中标记 Setup 完成 |

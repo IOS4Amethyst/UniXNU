@@ -1,6 +1,7 @@
 """Small helpers shared by the build driver."""
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -59,7 +60,12 @@ def run(command, *, cwd=None, env=None, log_file=None, capture=False):
         with Path(log_file).open('w') as stream:
             result = subprocess.run(command, cwd=cwd, env=env, stdout=stream, stderr=subprocess.STDOUT)
         if result.returncode:
-            tail = Path(log_file).read_text(errors='replace').splitlines()[-30:]
+            all_lines = Path(log_file).read_text(errors='replace').splitlines()
+            err_lines = [l for l in all_lines if ': error:' in l or 'fatal error:' in l or 'Undefined symbols' in l]
+            if err_lines:
+                print('== compiler/linker errors ==', file=sys.stderr)
+                print('\n'.join(err_lines[:60]), file=sys.stderr)
+            tail = all_lines[-100:]
             print('\n'.join(tail), file=sys.stderr)
             raise Error(f'{command[0]} failed ({result.returncode}); full log: {log_file}')
         return ''
@@ -76,17 +82,38 @@ def git(repo, *args, capture=True):
 CLANGPDB_TOOLS = ('clang', 'lld-link', 'llvm-lib', 'llvm-rc')
 
 
-def clang_bin(directory):
-    """A directory with the tools EDK II's CLANGPDB tool chain expects (CLANG_BIN), linked from wherever they are.
+def validate_clang_bin(directory):
+    """Validate EDK II tools and return its required slash-terminated prefix."""
+    directory = expand(directory)
+    for name in CLANGPDB_TOOLS:
+        binary = directory / name
+        if not binary.is_file() or not os.access(binary, os.X_OK):
+            raise Error(f'CLANGPDB tool missing or not executable: {binary}')
+    versions = []
+    for name in ('clang', 'lld-link'):
+        output = run([directory / name, '--version'], capture=True)
+        match = re.search(r'\b(\d+\.\d+\.\d+)\b', output)
+        versions.append(match.group(1) if match else '')
+    majors = [value.split('.', 1)[0] if value else '' for value in versions]
+    if not majors[0] or majors[0] != majors[1]:
+        raise Error(f'CLANGPDB requires matching LLVM and LLD releases (clang {versions[0]}, LLD {versions[1]}); '
+                    'set CLANG_BIN to a directory containing matching clang, lld-link, llvm-lib and llvm-rc')
+    if versions[0] != versions[1]:
+        log(f'warning: CLANGPDB minor/patch version drift (clang {versions[0]}, LLD {versions[1]}); major release {majors[0]} matches')
+    return str(directory) + '/'
 
-    Apple's clang has no llvm-lib or lld-link, so the Homebrew LLVM and lld are used.
-    """
+
+def clang_bin(directory):
+    """Link EDK II's CLANGPDB tools using the LLVM installation's COFF compiler."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
+    llvm_compiler = Path(tool('llvm-lib', 'brew install llvm')).resolve().parent / 'clang'
+    compiler = str(llvm_compiler) if llvm_compiler.is_file() else tool('clang', 'brew install llvm')
+    linker = tool('lld-link', 'brew install lld')
     for name in CLANGPDB_TOOLS:
         link = directory / name
-        target = tool(name, 'brew install llvm lld')
+        target = compiler if name == 'clang' else linker if name == 'lld-link' else tool(name, 'brew install llvm lld')
         if link.is_symlink() or link.exists():
             link.unlink()
         link.symlink_to(target)
-    return str(directory) + '/'
+    return validate_clang_bin(directory)

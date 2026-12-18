@@ -8,21 +8,27 @@
 
 | 驱动 | 仓库 | 层 | 页面 |
 | --- | --- | --- | --- |
+| NativeMetal | [UniXNU/NativeMetal](https://github.com/UniXNU/NativeMetal) | XNU Metal 前端（主线） | [NativeMetal](/zh/drivers/native-metal) |
 | Adreno740 | [UniXNU/Adreno740](https://github.com/UniXNU/Adreno740) | XNU GPU | [Adreno740](/zh/drivers/adreno740) |
-| AdrenoMetal | [UniXNU/AdrenoMetal](https://github.com/UniXNU/AdrenoMetal) | XNU Metal 前端 | [AdrenoMetal](/zh/drivers/adreno-metal) |
+| AdrenoMetal（已废弃） | [UniXNU/AdrenoMetal](https://github.com/UniXNU/AdrenoMetal) | 旧版 Metal 前端（不推荐） | [AdrenoMetal](/zh/drivers/adreno-metal) |
 | ShengUfs | [UniXNU/ShengUfs](https://github.com/UniXNU/ShengUfs) | XNU 存储 | [ShengUfs](/zh/drivers/sheng-ufs) |
 | ShengHidInput | [UniXNU/ShengHidInput](https://github.com/UniXNU/ShengHidInput) | XNU 输入 | [ShengHidInput](/zh/drivers/sheng-hid-input) |
 | RamBlock | [UniXNU/RamBlock](https://github.com/UniXNU/RamBlock) | XNU 存储 | [RamBlock](/zh/drivers/ram-block) |
 | GopFramebuffer | [UniXNU/GopFramebuffer](https://github.com/UniXNU/GopFramebuffer) | XNU 显示 | [GopFramebuffer](/zh/drivers/gop-framebuffer) |
+| ShengBacklight | [UniXNU/UniXNU-sheng](https://github.com/UniXNU/UniXNU-sheng) | XNU 背光 | [ShengBacklight](/zh/drivers/sheng-backlight) |
 | QcomGeniSpi | [UniXNU/QcomGeniSpi](https://github.com/UniXNU/QcomGeniSpi) | XNU SPI | [QcomGeniSpi](/zh/drivers/qcom-geni-spi) |
-| QcomBaseband | [UniXNU/QcomBaseband](https://github.com/UniXNU/QcomBaseband) | XNU 基带 | [QcomBaseband](/zh/drivers/qcom-baseband) |
+| QcomIris | [UniXNU/QcomIris](https://github.com/UniXNU/QcomIris) | XNU 硬件视频编解码 | [QcomIris](/zh/drivers/qcom-iris) |
+| QcomBaseband | [UniXNU/QcomBaseband](https://github.com/UniXNU/QcomBaseband) | XNU 基带（SC7180） | [QcomBaseband](/zh/drivers/qcom-baseband) |
+| QcomSdx70Baseband | [UniXNU/QcomSdx70Baseband](https://github.com/UniXNU/QcomSdx70Baseband) | XNU 基带（SM8550 / X70） | [QcomSdx70Baseband](/zh/drivers/qcom-sdx70-baseband) |
 | SoftwareAES | [UniXNU/SoftwareAES](https://github.com/UniXNU/SoftwareAES) | XNU 加密 | [SoftwareAES](/zh/drivers/software-aes) |
 | AppleKeyStoreState | [UniXNU/AppleKeyStoreState](https://github.com/UniXNU/AppleKeyStoreState) | XNU keystore | [AppleKeyStoreState](/zh/drivers/apple-key-store-state) |
 | VirtioMmioBlock | [UniXNU/VirtioMmioBlock](https://github.com/UniXNU/VirtioMmioBlock) | XNU 存储 | [VirtioMmioBlock](/zh/drivers/virtio-mmio-block) |
 | VirtioMmioConsole | [UniXNU/VirtioMmioConsole](https://github.com/UniXNU/VirtioMmioConsole) | XNU 控制台 | [VirtioMmioConsole](/zh/drivers/virtio-mmio-console) |
-| ShengNovatekTouch | [UniXNU/ShengNovatekTouch](https://github.com/UniXNU/ShengNovatekTouch) | XNU 触控 | [ShengNovatekTouch](/zh/drivers/sheng-novatek-touch) |
+| ShengNovatekTouch | [UniXNU/ShengNovatekTouch](https://github.com/UniXNU/ShengNovatekTouch) | XNU 触控与手写笔 | [ShengNovatekTouch](/zh/drivers/sheng-novatek-touch) |
 | XnuPrelink | [UniXNU/XnuPrelink](https://github.com/UniXNU/XnuPrelink) | 内核工具 | [XnuPrelink](/zh/drivers/xnu-prelink) |
 | Ath12kWifi | [UniXNU/Ath12kWifi](https://github.com/UniXNU/Ath12kWifi) | XNU Wi-Fi | [Ath12kWifi](/zh/drivers/ath12k-wifi) |
+| QcaBluetooth | [UniXNU/QcaBluetooth](https://github.com/UniXNU/QcaBluetooth) | XNU 蓝牙 | [QcaBluetooth](/zh/drivers/qca-bluetooth) |
+| QcomDwc3 | [UniXNU/QcomDwc3](https://github.com/UniXNU/QcomDwc3) | XNU USB | [QcomDwc3](/zh/drivers/qcom-dwc3) |
 | ArmCpu | [UniXNU/ArmCpu](https://github.com/UniXNU/ArmCpu) | XNU CPU 和 GIC | [ArmCpu](/zh/drivers/arm-cpu) |
 | ArmDTPlatform | [UniXNU/ArmDTPlatform](https://github.com/UniXNU/ArmDTPlatform) | XNU 平台专家 | [ArmDTPlatform](/zh/drivers/arm-dt-platform) |
 | ArmVirtPlatform | [UniXNU/ArmVirtPlatform](https://github.com/UniXNU/ArmVirtPlatform) | XNU 平台 | [ArmVirtPlatform](/zh/drivers/arm-virt-platform) |
@@ -52,6 +58,9 @@
 | NativeEmmc | Redmi Note 9 | [Dracen-W/NativeEmmc](https://github.com/Dracen-W/NativeEmmc) | [NativeEmmc](/zh/drivers/community-native-emmc) |
 | NativeDwc3 | 小米平板 5 | [Lux12138/NativeDwc3](https://github.com/Lux12138/NativeDwc3) | [NativeDwc3](/zh/drivers/community-native-dwc3) |
 | unixnu-nativefocaltechtouch | Galaxy Tab S7 FE Wi-Fi | [RigoLigoRLC/unixnu-nativefocaltechtouch](https://github.com/RigoLigoRLC/unixnu-nativefocaltechtouch) | [unixnu-nativefocaltechtouch](/zh/drivers/community-nativefocaltechtouch) |
+| Adreno830 | 一加 13T（SM8750） | [Shad0w23333/Adreno830](https://github.com/Shad0w23333/Adreno830) | [Adreno830](/zh/drivers/community-adreno830) |
+| MinimalAppleACM | 通用 ARM64（小米平板 7 实证） | [TongHuaQWQ/MinimalAppleACM](https://github.com/TongHuaQWQ/MinimalAppleACM) | [MinimalAppleACM](/zh/drivers/community-minimal-apple-acm) |
+| NativeIOA2Audio | 通用 ARM64 / iOS 27.0.1（一加 Ace 2 Pro 实证） | [breezeczz/NativeIOA2Audio](https://github.com/breezeczz/NativeIOA2Audio) | [NativeIOA2Audio](/zh/drivers/community-native-ioa2-audio) |
 
 ## 设备分支
 
