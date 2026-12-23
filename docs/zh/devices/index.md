@@ -2,7 +2,38 @@
 
 按机型代号查看各仓库的设备说明与适配记录。
 
-构建与验证见[构建与启动](/zh/building)、[移植步骤](/zh/porting/steps)和[日志抓取](/zh/porting/log-capture)。
+## 快速安装
+
+遵循标准打包流程的设备仓库（例如 [UniXNU/UniXNU-sheng](https://github.com/UniXNU/UniXNU-sheng)）无需配置任何 Secret，即可通过 GitHub Actions 构建并安装：
+
+1. **Fork 并运行 CI**：Fork 设备仓库，打开 **Actions → `package` → Run workflow**，按需选择下表参数：
+
+| 选项 | 说明 |
+| --- | --- |
+| `os` | 目标系统：`macos`（macOS 27.3）、`27`（iPadOS 27）、`26`（iPadOS 26）或 `17`（iPadOS 17） |
+| `page_size` | `16k`（`macos` / `27` 默认）或 `4k`（可选；`26` / `17` 仅 `4k`） |
+| `ram` | `all`（生成全部内存规格）、`8gb`、`12gb` 或 `16gb` |
+| `data_size_gib` | 可选：新建 Data 镜像大小（GiB）；留空使用 `board.toml` 默认值 |
+| `init_data` | 默认 `true`：无缓存时自动新建并跳过 OOBE，已有缓存则保留数据 |
+| `unique_chip_id` | 可选：8 位 hex 平台 seed；留空读取 Secret `UNIXNU_UNIQUE_CHIP_ID`，再留空默认 `00000001`（macOS 首次启动由 `aks-data-identity=2` 生成每机独立身份） |
+| `UNIXNU_LAB_PASSWORD` | 可选 Secret：手动指定 `unixnu` 账户密码；留空默认 `password` |
+| `data_seed_url` / `data_seed_sha256` | 可选：导入已有 `data.dbr` 及其 SHA-256 |
+
+2. **下载产物**：在完成的运行页面下载 `images-<os>-<page_size>-all`（或 `-<ram>`），选择与内存匹配的镜像（`boot-8gb.img`、`boot-12gb.img` 或 `boot-16gb.img`）。
+3. **准备分区**：按[双系统分区](/zh/porting/dual-system-partition)完成一次分区布局。
+4. **启动或刷写**：重启进入 `fastboot` 后执行：
+
+```sh
+# 临时测试启动（不修改 boot 分区）
+fastboot boot boot-8gb.img
+
+# 或刷入当前活动槽位（按需将 boot_a 替换为 boot_b）
+fastboot flash boot_a boot-8gb.img
+```
+
+5. **首次登录**：默认跳过初始化向导并自动登录 `unixnu`（未配置 Secret 时默认密码 `password`），登录后请立即修改密码。
+
+本地构建见[构建与启动](/zh/building)，移植与调试见[移植步骤](/zh/porting/steps)和[日志抓取](/zh/porting/log-capture)。
 
 ## 官方维护
 
@@ -51,6 +82,7 @@
 | [Huawei MatePad 11](/zh/devices/models/dby-w09) | dby-w09 | SM8250 | 2 |
 | [小米 8](/zh/devices/models/dipper) | dipper | SDM845 | 1 |
 | [Redmi K50 Ultra \(diting/SM8475\): UniXNU bring-up from the Pong baseline](/zh/devices/models/diting) | diting | SM8475 | 5 |
+| [realme GT6 RMX3800](/zh/devices/models/divo) | divo | SM8650 | 1 |
 | [Xiaomi Redmi Pad Pro \(dizi\); ruan unverified](/zh/devices/models/dizi) | dizi | SM7435 | 2 |
 | [OnePlus 13 CPH2653: iPhone iOS 16 source preparation](/zh/devices/models/dodge) | dodge | SM8750 | 2 |
 | [DroidVM 客户机（Gunyah 上的 crosvm）](/zh/devices/models/droidvm) | droidvm | crosvm-gunyah | 3 |
@@ -82,6 +114,7 @@
 | [三星 Galaxy Tab S9 Ultra Wi-Fi](/zh/devices/models/gts9uwifi) | gts9uwifi | SM8550 | 1 |
 | [OnePlus 7 Pro](/zh/devices/models/guacamole) | guacamole | SM8150 | 1 |
 | [摩托罗拉 Moto G9 Play](/zh/devices/models/guamp) | guamp | SM6115 | 1 |
+| [BBK S5](/zh/devices/models/h7000) | h7000 | SDM660 | 1 |
 | [Motorola Moto E32 \(XT2227-1\), Unisoc UMS9230 / Tiger T606](/zh/devices/models/hawaii) | hawaii | UMS9230 | 1 |
 | [Redmi K40 Pro](/zh/devices/models/haydn) | haydn | SM8350 | 3 |
 | [三星 Galaxy S7 Edge](/zh/devices/models/hero2lte) | hero2lte | Exynos 8890 | 1 |
@@ -101,7 +134,7 @@
 | [Dell Latitude 7455 \(Snapdragon X Elite X1E-80-100, Adreno X1-85\): native EL1 4 KiB macOS 27.3 bring-up via stock ARM64 UEFI](/zh/devices/models/latitude-7455) | latitude-7455 | X1E-80-100 | 1 |
 | [Xiaomi Redmi Note 7 \(eMMC, 4 GB DRAM, 1080x2340 panel\)](/zh/devices/models/lavender) | lavender | SDM660 | 1 |
 | [一加 9R](/zh/devices/models/lemonades) | lemonades | SM8250 | 1 |
-| [小米平板 6 Pro](/zh/devices/models/liuqin) | liuqin | SM8475 | 7 |
+| [小米平板 6 Pro](/zh/devices/models/liuqin) | liuqin | SM8475 | 8 |
 | [Redmi K30 Pro 变焦版](/zh/devices/models/lmipro) | lmipro | SM8250 | 2 |
 | [Microsoft Lumia 950](/zh/devices/models/lumia950) | lumia950 | MSM8992 | 4 |
 | [小米 Civi 5 Pro](/zh/devices/models/luming) | luming | SM8735 | 2 |
@@ -181,6 +214,7 @@
 | [Xiaomi 14 Pro 23116PN5BC](/zh/devices/models/shennong) | shennong | SM8650 | 4 |
 | [小米 8 SE](/zh/devices/models/sirius) | sirius | SDM710 | 4 |
 | [Samsung Galaxy Tab S7+ Wi-Fi \(SM-T970, gts7xlwifi\), single-core platform bootstrap](/zh/devices/models/sm-t970) | sm-t970 | SM8250 | 1 |
+| [Redmi K60 Pro \(socrates\) SM8550 bring-up](/zh/devices/models/socrates) | socrates | SM8550 | 1 |
 | [REDMI K100 Pro Max \(songyuan, SM8850 Canoe\)](/zh/devices/models/songyuan) | songyuan | SM8850 | 4 |
 | [Xiaomi 11 Ultra \(M2102K1C, SM8350/Lahaina, 12 GB RAM, 1440x3200\)](/zh/devices/models/star) | star | SM8350 | 1 |
 | [Samsung Galaxy S9 \(starlte, SM-G960F, Exynos 9810\): HakiOS, iOS 16.5 on XNU; not built on the UniXNU tree](/zh/devices/models/starlte) | starlte | Exynos 9810 | 1 |
@@ -209,9 +243,12 @@
 | [Xiaomi Mi 6X \(2018\)](/zh/devices/models/wayne) | wayne | SDM660 | 2 |
 | [Xiaomi Redmi Note 5](/zh/devices/models/whyred) | whyred | SDM636 | 1 |
 | [Lenovo Legion Y700 Wuji \(TB324ZC, qcom,canoe, SM8850, 12 GiB\)](/zh/devices/models/wuji) | wuji | SM8850 | 1 |
+| [Samsung Galaxy S20 5G \(SM-G981B\): experimental iOS 27 port \(iPhone 14 Pro identity\)](/zh/devices/models/x1s) | x1s | Exynos990 | 1 |
 | [OPPO Find X9](/zh/devices/models/x9) | x9 | MT6993 | 1 |
+| [Xiaomi 15 Ultra native arm64e kernel bring-up](/zh/devices/models/xuanyuan) | xuanyuan | SM8750 | 1 |
 | [Xiaomi Redmi Pad SE 11"](/zh/devices/models/xun) | xun | SM6225 | 1 |
 | [Lenovo Yoga Slim 7x \(Snapdragon X Elite X1E-78-100, Adreno X1-85\): native EL1 4 KiB macOS 27.3 bring-up via stock ARM64 UEFI](/zh/devices/models/yoga-slim7x) | yoga-slim7x | X1E-78-100 | 1 |
+| [Xiaomi Pad 6 Max 14](/zh/devices/models/yudi) | yudi | SM8475 | 1 |
 | [Redmi Pad format-2 qualification candidate; boot Mu and cust UniXNU must remain separate](/zh/devices/models/yunluo) | yunluo | MT6789 | 1 |
 | [Microsoft Surface Duo 2](/zh/devices/models/zeta) | zeta | SM8350 | 1 |
 | [Xiaomi 12 Pro](/zh/devices/models/zeus) | zeus | SM8450 | 1 |

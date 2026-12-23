@@ -2,7 +2,38 @@
 
 Find device documentation and porting records by codename.
 
-Follow [Build and boot](/building), [porting steps](/porting/steps) and [log capture](/porting/log-capture) for build and validation procedures.
+## Quick install
+
+Devices following the standard packaging workflow (for example, [UniXNU/UniXNU-sheng](https://github.com/UniXNU/UniXNU-sheng)) can be built and installed through GitHub Actions with no required secrets:
+
+1. **Fork and run CI**: Fork the device repository, open **Actions → `package` → Run workflow**, and select your options:
+
+| Option | Notes |
+| --- | --- |
+| `os` | Target OS: `macos` (macOS 27.3), `27` (iPadOS 27), `26` (iPadOS 26), or `17` (iPadOS 17) |
+| `page_size` | `16k` (default for `macos` / `27`) or `4k` (optional; `26` / `17` use `4k`) |
+| `ram` | `all` (build every SKU), `8gb`, `12gb`, or `16gb` |
+| `data_size_gib` | Optional Data image size in GiB for a new seed (empty: `board.toml` default) |
+| `init_data` | Default `true`: create a new seed when uncached; preserve cached data otherwise |
+| `unique_chip_id` | Optional 8-hex platform seed (empty: secret `UNIXNU_UNIQUE_CHIP_ID`, else `00000001`; macOS generates a per-device identity via `aks-data-identity=2`) |
+| `UNIXNU_LAB_PASSWORD` | Optional secret for the `unixnu` account password (unset: `password`) |
+| `data_seed_url` / `data_seed_sha256` | Optional existing `data.dbr` URL and required SHA-256 |
+
+2. **Download artifacts**: Download `images-<os>-<page_size>-all` (or `-<ram>`) from the completed run and pick the image matching your RAM (`boot-8gb.img`, `boot-12gb.img`, or `boot-16gb.img`).
+3. **Prepare partitions**: Set up the dual-system layout once by following [dual-system partition](/porting/dual-system-partition).
+4. **Boot or flash**: Reboot into `fastboot` and run:
+
+```sh
+# Test boot without modifying the boot partition
+fastboot boot boot-8gb.img
+
+# Or flash to your active boot slot (replace boot_a with boot_b if needed)
+fastboot flash boot_a boot-8gb.img
+```
+
+5. **First login**: Setup Assistant is skipped with auto-login as `unixnu` (default password `password` if unset). Change the password right after login.
+
+For local builds and validation, see [Build and boot](/building), [porting steps](/porting/steps) and [log capture](/porting/log-capture).
 
 ## Officially maintained
 
@@ -51,6 +82,7 @@ Follow [Build and boot](/building), [porting steps](/porting/steps) and [log cap
 | [Huawei MatePad 11](/devices/models/dby-w09) | dby-w09 | SM8250 | 2 |
 | [Xiaomi Mi 8](/devices/models/dipper) | dipper | SDM845 | 1 |
 | [Redmi K50 Ultra \(diting/SM8475\): UniXNU bring-up from the Pong baseline](/devices/models/diting) | diting | SM8475 | 5 |
+| [realme GT6 RMX3800](/devices/models/divo) | divo | SM8650 | 1 |
 | [Xiaomi Redmi Pad Pro \(dizi\); ruan unverified](/devices/models/dizi) | dizi | SM7435 | 2 |
 | [OnePlus 13 CPH2653: iPhone iOS 16 source preparation](/devices/models/dodge) | dodge | SM8750 | 2 |
 | [DroidVM guest \(crosvm on Gunyah\)](/devices/models/droidvm) | droidvm | crosvm-gunyah | 3 |
@@ -82,6 +114,7 @@ Follow [Build and boot](/building), [porting steps](/porting/steps) and [log cap
 | [Samsung Galaxy Tab S9 Ultra Wi-Fi](/devices/models/gts9uwifi) | gts9uwifi | SM8550 | 1 |
 | [OnePlus 7 Pro](/devices/models/guacamole) | guacamole | SM8150 | 1 |
 | [Motorola Moto G9 Play](/devices/models/guamp) | guamp | SM6115 | 1 |
+| [BBK S5](/devices/models/h7000) | h7000 | SDM660 | 1 |
 | [Motorola Moto E32 \(XT2227-1\), Unisoc UMS9230 / Tiger T606](/devices/models/hawaii) | hawaii | UMS9230 | 1 |
 | [Redmi K40 Pro](/devices/models/haydn) | haydn | SM8350 | 3 |
 | [Samsung Galaxy S7 Edge](/devices/models/hero2lte) | hero2lte | Exynos 8890 | 1 |
@@ -101,7 +134,7 @@ Follow [Build and boot](/building), [porting steps](/porting/steps) and [log cap
 | [Dell Latitude 7455 \(Snapdragon X Elite X1E-80-100, Adreno X1-85\): native EL1 4 KiB macOS 27.3 bring-up via stock ARM64 UEFI](/devices/models/latitude-7455) | latitude-7455 | X1E-80-100 | 1 |
 | [Xiaomi Redmi Note 7 \(eMMC, 4 GB DRAM, 1080x2340 panel\)](/devices/models/lavender) | lavender | SDM660 | 1 |
 | [OnePlus 9R](/devices/models/lemonades) | lemonades | SM8250 | 1 |
-| [Xiaomi Pad 6 Pro](/devices/models/liuqin) | liuqin | SM8475 | 7 |
+| [Xiaomi Pad 6 Pro](/devices/models/liuqin) | liuqin | SM8475 | 8 |
 | [Redmi K30 Pro Zoom Edition](/devices/models/lmipro) | lmipro | SM8250 | 2 |
 | [Microsoft Lumia 950](/devices/models/lumia950) | lumia950 | MSM8992 | 4 |
 | [Xiaomi Civi 5 Pro](/devices/models/luming) | luming | SM8735 | 2 |
@@ -181,6 +214,7 @@ Follow [Build and boot](/building), [porting steps](/porting/steps) and [log cap
 | [Xiaomi 14 Pro 23116PN5BC](/devices/models/shennong) | shennong | SM8650 | 4 |
 | [Xiaomi Mi 8 SE](/devices/models/sirius) | sirius | SDM710 | 4 |
 | [Samsung Galaxy Tab S7+ Wi-Fi \(SM-T970, gts7xlwifi\), single-core platform bootstrap](/devices/models/sm-t970) | sm-t970 | SM8250 | 1 |
+| [Redmi K60 Pro \(socrates\) SM8550 bring-up](/devices/models/socrates) | socrates | SM8550 | 1 |
 | [REDMI K100 Pro Max \(songyuan, SM8850 Canoe\)](/devices/models/songyuan) | songyuan | SM8850 | 4 |
 | [Xiaomi 11 Ultra \(M2102K1C, SM8350/Lahaina, 12 GB RAM, 1440x3200\)](/devices/models/star) | star | SM8350 | 1 |
 | [Samsung Galaxy S9 \(starlte, SM-G960F, Exynos 9810\): HakiOS, iOS 16.5 on XNU; not built on the UniXNU tree](/devices/models/starlte) | starlte | Exynos 9810 | 1 |
@@ -209,9 +243,12 @@ Follow [Build and boot](/building), [porting steps](/porting/steps) and [log cap
 | [Xiaomi Mi 6X \(2018\)](/devices/models/wayne) | wayne | SDM660 | 2 |
 | [Xiaomi Redmi Note 5](/devices/models/whyred) | whyred | SDM636 | 1 |
 | [Lenovo Legion Y700 Wuji \(TB324ZC, qcom,canoe, SM8850, 12 GiB\)](/devices/models/wuji) | wuji | SM8850 | 1 |
+| [Samsung Galaxy S20 5G \(SM-G981B\): experimental iOS 27 port \(iPhone 14 Pro identity\)](/devices/models/x1s) | x1s | Exynos990 | 1 |
 | [OPPO Find X9](/devices/models/x9) | x9 | MT6993 | 1 |
+| [Xiaomi 15 Ultra native arm64e kernel bring-up](/devices/models/xuanyuan) | xuanyuan | SM8750 | 1 |
 | [Xiaomi Redmi Pad SE 11"](/devices/models/xun) | xun | SM6225 | 1 |
 | [Lenovo Yoga Slim 7x \(Snapdragon X Elite X1E-78-100, Adreno X1-85\): native EL1 4 KiB macOS 27.3 bring-up via stock ARM64 UEFI](/devices/models/yoga-slim7x) | yoga-slim7x | X1E-78-100 | 1 |
+| [Xiaomi Pad 6 Max 14](/devices/models/yudi) | yudi | SM8475 | 1 |
 | [Redmi Pad format-2 qualification candidate; boot Mu and cust UniXNU must remain separate](/devices/models/yunluo) | yunluo | MT6789 | 1 |
 | [Microsoft Surface Duo 2](/devices/models/zeta) | zeta | SM8350 | 1 |
 | [Xiaomi 12 Pro](/devices/models/zeus) | zeus | SM8450 | 1 |
